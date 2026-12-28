@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kakeibo Hostel</title>
+  <meta name="description" content="A local-first Kakeibo ledger for hostel pocket money. All data stays in your browser storage.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%23163b2a'/%3E%3Crect x='5' y='5' width='22' height='22' rx='2' fill='none' stroke='%23f4f1e8' stroke-width='1.5'/%3E%3Cpath d='M10 11h12M16 11v12M11 17h10' stroke='%23f4f1e8' stroke-width='2' stroke-linecap='square'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --washi: #f4f1e8; --paper: #fcfbf7; --ink: #171916; --muted: #555a52; --line: #cfd4c6;
+      --forest: #163b2a; --forest-mid: #275840; --forest-soft: #e6eee7; --moss: #4d7358;
+      --vermilion: #9f2c22; --vermilion-soft: #f7ecea; --amber: #7e5a16; --radius: 3px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-jp: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background-color: var(--washi); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+    a { color: var(--forest); text-decoration: underline; text-underline-offset: 2px; }
+    a:hover { color: var(--ink); }
+    .side-tree { position: fixed; top: 0; bottom: 0; width: 170px; pointer-events: none; z-index: 0; opacity: 0.72; }
+    .side-tree-left { left: 0; }
+    .side-tree-right { right: 0; }
+    .side-tree svg { width: 100%; height: 100%; display: block; }
+    .app-shell { position: relative; z-index: 1; }
+    .container { max-width: 980px; margin: 0 auto; padding: 0 20px; }
+    header { background: rgba(252, 251, 247, 0.96); border-bottom: 1px solid var(--line); }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); }
+    .hanko { width: 28px; height: 28px; border: 1.5px solid var(--vermilion); color: var(--vermilion); border-radius: 2px; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-jp); font-weight: 700; font-size: 14px; line-height: 1; flex-shrink: 0; background: #fdf9f7; }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+    .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+    nav { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .nav-link { font-size: 14px; color: var(--muted); text-decoration: none; padding: 4px 0; border-bottom: 2px solid transparent; }
+    .nav-link:hover, .nav-link.active { color: var(--ink); border-bottom-color: var(--forest); }
+    main { padding: 24px 0 64px; }
+    .garden-banner { position: relative; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #e9efe7; margin-bottom: 20px; }
+    .garden-banner svg { display: block; width: 100%; height: 148px; }
+    .banner-overlay { position: absolute; inset: 0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 16px 20px; background: linear-gradient(to top, rgba(22, 59, 42, 0.72) 0%, rgba(22, 59, 42, 0.14) 55%, rgba(22, 59, 42, 0) 100%); flex-wrap: wrap; }
+    .banner-title-group h1 { margin: 0; font-size: 24px; line-height: 1.15; letter-spacing: -0.02em; color: #fcfbf7; }
+    .banner-title-group p { margin: 3px 0 0; font-size: 13px; color: #e4ebe3; }
+    .month-bar { display: inline-flex; align-items: center; background: rgba(252, 251, 247, 0.96); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+    .month-bar button { border: none; border-radius: 0; background: transparent; color: var(--ink); padding: 7px 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+    .month-bar button:hover { background: var(--forest-soft); }
+    .month-label { padding: 0 12px; font-size: 14px; font-weight: 700; color: var(--ink); min-width: 142px; text-align: center; border-left: 1px solid var(--line); border-right: 1px solid var(--line); }
+    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+    .stat-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+    .stat-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 4px; }
+    .stat-value { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .stat-note { font-size: 12px; color: var(--muted); margin-top: 3px; }
+    .text-good { color: var(--forest); }
+    .text-warn { color: var(--amber); }
+    .text-bad { color: var(--vermilion); }
+    .status-bar { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--forest); border-radius: var(--radius); padding: 11px 14px; margin-bottom: 20px; font-size: 14px; color: var(--ink); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .status-bar.warn { border-left-color: var(--amber); }
+    .status-bar.danger { border-left-color: var(--vermilion); background: var(--vermilion-soft); }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; margin-bottom: 16px; }
+    .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+    .grid-2 .card { margin-bottom: 0; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .card-header h2 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .card-jp { font-family: var(--font-jp); font-size: 12px; color: var(--moss); margin-left: 6px; font-weight: 400; }
+    .meta-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="date"], select, textarea { width: 100%; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--ink); background: #ffffff; border: 1px solid var(--line); border-radius: var(--radius); outline: 2px solid transparent; }
+    textarea { min-height: 82px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--forest); box-shadow: 0 0 0 2px rgba(22, 59, 42, 0.14); }
+    .field { margin-bottom: 12px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; font: inherit; font-size: 13px; font-weight: 600; border-radius: var(--radius); border: 1px solid var(--ink); background: #ffffff; color: var(--ink); cursor: pointer; white-space: nowrap; text-decoration: none; }
+    button:hover, .btn:hover { background: var(--washi); }
+    .btn-primary { background: var(--forest); border-color: var(--forest); color: #fcfbf7; }
+    .btn-primary:hover { background: var(--forest-mid); border-color: var(--forest-mid); }
+    .btn-ghost { border-color: var(--line); color: var(--muted); background: #ffffff; }
+    .btn-ghost:hover { color: var(--ink); border-color: var(--ink); }
+    .btn-danger { border-color: var(--vermilion); color: var(--vermilion); background: #ffffff; }
+    .btn-danger:hover { background: var(--vermilion-soft); }
+    .btn-sm { padding: 5px 9px; font-size: 12px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .progress-track { width: 100%; height: 8px; background: var(--forest-soft); border: 1px solid var(--line); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+    .progress-fill { height: 100%; background: var(--forest); width: 0%; }
+    .progress-fill.warn { background: var(--amber); }
+    .progress-fill.bad { background: var(--vermilion); }
+    .pillar-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .pillar-card { white-space: normal; text-align: left; display: block; width: 100%; padding: 12px; background: #ffffff; border: 1px solid var(--line); border-radius: var(--radius); cursor: pointer; }
+    .pillar-card:hover { border-color: var(--forest); background: var(--forest-soft); }
+    .pillar-card.active { border-color: var(--forest); background: var(--forest-soft); box-shadow: inset 0 0 0 1px var(--forest); }
+    .pillar-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+    .pillar-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+    .pillar-jp { font-family: var(--font-jp); font-size: 12px; color: var(--moss); }
+    .pillar-amount { margin-top: 6px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .pillar-pct { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .heatmap-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(26px, 1fr)); gap: 4px; }
+    .day-cell { border: 1px solid var(--line); border-radius: 2px; height: 36px; background: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); cursor: default; }
+    .day-cell.today { border: 2px solid var(--ink); font-weight: 700; color: var(--ink); }
+    .day-cell.lvl-1 { background: #dce8dd; color: var(--ink); }
+    .day-cell.lvl-2 { background: #a4c4a8; color: var(--ink); }
+    .day-cell.lvl-3 { background: #3d704f; color: #fcfbf7; border-color: #2c553b; }
+    .day-cell.lvl-4 { background: var(--vermilion); color: #fcfbf7; border-color: #7d2018; }
+    .heatmap-legend { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 10px; flex-wrap: wrap; }
+    .legend-swatch { display: inline-block; width: 12px; height: 12px; border: 1px solid var(--line); border-radius: 2px; vertical-align: middle; margin-right: 3px; }
+    .cal-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 6px; }
+    .cal-weekday { text-align: center; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); padding: 4px 0; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .cal-cell { border: 1px solid var(--line); border-radius: var(--radius); min-height: 70px; padding: 6px 7px; background: #ffffff; display: flex; flex-direction: column; justify-content: space-between; text-align: left; cursor: pointer; white-space: normal; }
+    .cal-cell:hover { border-color: var(--forest); background: var(--forest-soft); }
+    .cal-cell.empty { background: transparent; border-color: transparent; cursor: default; pointer-events: none; min-height: 70px; }
+    .cal-cell.today { border: 2px solid var(--ink); }
+    .cal-cell.selected { border-color: var(--forest); box-shadow: inset 0 0 0 1px var(--forest); }
+    .cal-cell.lvl-1 { background: #eef4ef; }
+    .cal-cell.lvl-2 { background: #d6e6d8; }
+    .cal-cell.lvl-3 { background: #3d704f; color: #fcfbf7; border-color: #2c553b; }
+    .cal-cell.lvl-4 { background: var(--vermilion); color: #fcfbf7; border-color: #7d2018; }
+    .cal-cell.lvl-3 .cal-spend, .cal-cell.lvl-4 .cal-spend, .cal-cell.lvl-3 .cal-date, .cal-cell.lvl-4 .cal-date, .cal-cell.lvl-3 .cal-count, .cal-cell.lvl-4 .cal-count { color: #fcfbf7; }
+    .cal-top { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+    .cal-date { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ink); }
+    .cal-count { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .cal-spend { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--forest); margin-top: 6px; word-break: break-word; }
+    .cal-spend.zero { color: var(--muted); font-weight: 400; }
+    .cal-detail { margin-top: 12px; padding: 12px 14px; background: var(--washi); border: 1px solid var(--line); border-radius: var(--radius); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .cal-detail-info { font-size: 13px; color: var(--ink); }
+    .cal-detail-info strong { font-variant-numeric: tabular-nums; }
+    .filter-bar { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin-bottom: 12px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    .pillar-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 6px; border: 1px solid var(--line); border-radius: 2px; background: var(--forest-soft); color: var(--forest); white-space: nowrap; }
+    .pillar-tag.wants { background: #f5f0e2; color: var(--amber); border-color: #dfd2b5; }
+    .pillar-tag.unexpected { background: var(--vermilion-soft); color: var(--vermilion); border-color: #e4c3bf; }
+    .empty-state { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+    .error-msg { display: none; margin-top: 8px; padding: 8px 10px; font-size: 13px; color: var(--vermilion); background: var(--vermilion-soft); border: 1px solid var(--vermilion); border-radius: var(--radius); }
+    .error-msg.visible { display: block; }
+    .notice-msg { display: none; margin-top: 8px; padding: 8px 10px; font-size: 13px; color: var(--forest); background: var(--forest-soft); border: 1px solid var(--forest); border-radius: var(--radius); }
+    .notice-msg.visible { display: block; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .legal-doc { max-width: 72ch; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 28px; }
+    .legal-doc h1 { margin: 0 0 6px; font-size: 24px; }
+    .legal-doc .updated { font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    .legal-doc h2 { font-size: 16px; margin: 20px 0 6px; }
+    .legal-doc p { margin: 0 0 10px; }
+    footer { border-top: 1px solid var(--line); background: rgba(252, 251, 247, 0.96); padding: 18px 0; font-size: 13px; color: var(--muted); }
+    .footer-inner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+    .hidden { display: none !important; }
+    @media (max-width: 1280px) { .side-tree { width: 96px; opacity: 0.45; } }
+    @media (max-width: 1060px) { .side-tree { display: none; } }
+    @media (max-width: 820px) {
+      .summary-grid, .pillar-grid { grid-template-columns: 1fr 1fr; }
+      .grid-2 { grid-template-columns: 1fr; }
+      .filter-bar { grid-template-columns: 1fr; }
+      .cal-cell, .cal-cell.empty { min-height: 58px; padding: 5px; }
+      .cal-spend { font-size: 11px; }
+    }
+    @media (max-width: 520px) {
+      .summary-grid, .pillar-grid, .field-row { grid-template-columns: 1fr; }
+      .garden-banner svg { height: 170px; }
+      .banner-overlay { align-items: flex-start; flex-direction: column; justify-content: flex-end; }
+      .cal-weekdays, .cal-grid { gap: 3px; }
+      .cal-cell, .cal-cell.empty { min-height: 52px; padding: 4px; }
+      .cal-date { font-size: 11px; }
+      .cal-count { display: none; }
+      .cal-spend { font-size: 10px; }
+    }
+    @media print {
+      .side-tree, header nav, .month-bar button, .no-print, footer { display: none !important; }
+      body { background: #ffffff; }
+      .card, .stat-card, .garden-banner { break-inside: avoid; border-color: #bbbbbb; }
+    }
+  </style>
+</head>
+<body>
+  <div class="side-tree side-tree-left" aria-hidden="true">
+    <svg viewBox="0 0 180 900" preserveAspectRatio="xMinYMax slice">
+      <g fill="none" stroke-linecap="round">
+        <path d="M28 900 C30 720, 24 520, 32 320 C35 210, 28 110, 24 0" stroke="#2c593e" stroke-width="6"></path>
+        <path d="M52 900 C48 680, 56 490, 46 260 C42 150, 50 70, 52 0" stroke="#3f6f4f" stroke-width="4"></path>
+        <path d="M12 900 C18 750, 10 560, 16 380 C18 240, 8 130, 12 0" stroke="#1f4430" stroke-width="3"></path>
+        <g stroke="#163b2a" stroke-width="2">
+          <path d="M23 760h10M24 620h10M24 480h10M27 340h10M27 200h10M22 90h10"></path>
+          <path d="M47 720h9M48 560h9M46 400h9M43 240h9M45 120h9"></path>
+        </g>
+        <g fill="#2e6042" stroke="none">
+          <path d="M32 320 C58 298, 92 292, 120 298 C92 312, 62 320, 32 320Z"></path>
+          <path d="M32 320 C54 328, 86 342, 110 356 C78 352, 52 338, 32 320Z"></path>
+          <path d="M46 260 C72 232, 112 220, 146 226 C114 244, 78 256, 46 260Z"></path>
+          <path d="M46 260 C76 264, 106 274, 134 290 C100 286, 72 276, 46 260Z"></path>
+          <path d="M28 480 C56 462, 90 456, 116 464 C88 476, 56 482, 28 480Z"></path>
+          <path d="M52 560 C76 544, 106 538, 132 544 C106 556, 78 562, 52 560Z"></path>
+          <path d="M26 160 C54 134, 92 124, 126 130 C92 146, 58 158, 26 160Z"></path>
+          <path d="M50 110 C76 90, 108 82, 136 86 C108 102, 78 110, 50 110Z"></path>
+        </g>
+        <path d="M0 78 C46 92, 98 118, 136 154" stroke="#2f2a22" stroke-width="5"></path>
+        <g fill="#1c4430" stroke="none">
+          <ellipse cx="64" cy="86" rx="34" ry="14"></ellipse>
+          <ellipse cx="104" cy="116" rx="38" ry="15"></ellipse>
+          <ellipse cx="136" cy="150" rx="30" ry="12"></ellipse>
+        </g>
+        <g fill="#356647" stroke="none" opacity="0.8">
+          <ellipse cx="58" cy="82" rx="22" ry="8"></ellipse>
+          <ellipse cx="98" cy="111" rx="25" ry="9"></ellipse>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="side-tree side-tree-right" aria-hidden="true">
+    <svg viewBox="0 0 180 900" preserveAspectRatio="xMaxYMax slice">
+      <g fill="none" stroke-linecap="round">
+        <path d="M168 900 C158 720, 166 540, 150 350 C142 250, 158 140, 146 0" stroke="#362f26" stroke-width="9"></path>
+        <path d="M150 350 C118 320, 82 308, 42 316" stroke="#362f26" stroke-width="4.5"></path>
+        <path d="M154 220 C122 192, 86 184, 52 192" stroke="#362f26" stroke-width="4"></path>
+        <path d="M158 520 C128 498, 98 490, 68 500" stroke="#362f26" stroke-width="4"></path>
+        <path d="M148 110 C122 86, 94 78, 66 84" stroke="#362f26" stroke-width="3.5"></path>
+        <g fill="#234f36" stroke="none">
+          <ellipse cx="96" cy="312" rx="46" ry="18"></ellipse>
+          <ellipse cx="54" cy="318" rx="30" ry="13"></ellipse>
+          <ellipse cx="102" cy="186" rx="44" ry="18"></ellipse>
+          <ellipse cx="60" cy="194" rx="28" ry="12"></ellipse>
+          <ellipse cx="108" cy="494" rx="38" ry="16"></ellipse>
+          <ellipse cx="76" cy="502" rx="26" ry="11"></ellipse>
+          <ellipse cx="102" cy="82" rx="38" ry="16"></ellipse>
+          <ellipse cx="72" cy="88" rx="26" ry="11"></ellipse>
+        </g>
+        <g fill="#4c7d58" stroke="none" opacity="0.82">
+          <ellipse cx="92" cy="306" rx="32" ry="10"></ellipse>
+          <ellipse cx="98" cy="180" rx="30" ry="10"></ellipse>
+          <ellipse cx="104" cy="488" rx="26" ry="9"></ellipse>
+          <ellipse cx="98" cy="76" rx="26" ry="9"></ellipse>
+        </g>
+        <g fill="#3a5e44" stroke="none" opacity="0.65">
+          <ellipse cx="136" cy="892" rx="40" ry="18"></ellipse>
+          <ellipse cx="92" cy="896" rx="28" ry="12"></ellipse>
+        </g>
+      </g>
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <header>
+      <div class="container header-inner">
+        <a href="#/" class="brand" aria-label="Kakeibo Hostel home">
+          <span class="hanko" aria-hidden="true">家</span>
+          <span class="brand-text">
+            <span class="brand-title">Kakeibo Hostel</span>
+            <span class="brand-sub">Local pocket money ledger</span>
+          </span>
+        </a>
+        <nav aria-label="Primary navigation">
+          <a href="#/" class="nav-link" data-nav="app">Ledger</a>
+          <a href="#/privacy" class="nav-link" data-nav="privacy">Privacy Policy</a>
+          <a href="#/terms" class="nav-link" data-nav="terms">Terms</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section id="view-app">
+        <div class="garden-banner">
+          <svg viewBox="0 0 1000 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#dce7dc"></stop>
+                <stop offset="100%" stop-color="#f2f1e8"></stop>
+              </linearGradient>
+            </defs>
+            <rect width="1000" height="180" fill="url(#skyGrad)"></rect>
+            <circle cx="810" cy="48" r="24" fill="#f7f4e4" opacity="0.9"></circle>
+            <path d="M0 116 Q160 62 340 102 T690 88 T1000 106 L1000 180 L0 180Z" fill="#9fb5a1" opacity="0.55"></path>
+            <path d="M0 132 Q200 76 420 118 T820 98 T1000 124 L1000 180 L0 180Z" fill="#6b8e73" opacity="0.65"></path>
+            <path d="M0 144 Q130 110 270 138 T560 126 T850 136 T1000 128 L1000 180 L0 180Z" fill="#3a6349"></path>
+            <path d="M0 160 Q250 152 520 162 T1000 156 L1000 180 L0 180Z" fill="#234836"></path>
+            <g fill="#7d2b24" opacity="0.72" transform="translate(692, 92) scale(0.85)">
+              <rect x="0" y="0" width="38" height="4" rx="1"></rect>
+              <rect x="4" y="8" width="30" height="3"></rect>
+              <rect x="7" y="4" width="4" height="22"></rect>
+              <rect x="27" y="4" width="4" height="22"></rect>
+            </g>
+            <path d="M0 168 Q220 162 460 170 T1000 166 L1000 180 L0 180Z" fill="#163b2a"></path>
+          </svg>
+          <div class="banner-overlay">
+            <div class="banner-title-group">
+              <h1>Monthly pocket money ledger</h1>
+              <p>Zero pre-filled values. Set your own budget and log real expenses locally.</p>
+            </div>
+            <div class="month-bar" aria-label="Select month">
+              <button type="button" id="btn-prev-month" aria-label="Previous month">&lt;</button>
+              <span class="month-label" id="current-month-label">December 2026</span>
+              <button type="button" id="btn-next-month" aria-label="Next month">&gt;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="stat-card">
+            <div class="stat-label">Monthly pocket money</div>
+            <div class="stat-value" id="stat-budget">₹0.00</div>
+            <div class="stat-note" id="stat-goal-note">Savings goal: ₹0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Total spent</div>
+            <div class="stat-value" id="stat-spent">₹0.00</div>
+            <div class="progress-track"><div class="progress-fill" id="budget-progress-fill"></div></div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Remaining balance</div>
+            <div class="stat-value" id="stat-remaining">₹0.00</div>
+            <div class="stat-note" id="stat-after-goal">After goal: ₹0.00</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-label">Daily safe limit</div>
+            <div class="stat-value" id="stat-daily-limit">₹0.00</div>
+            <div class="stat-note" id="stat-days-left">0 days remaining</div>
+          </div>
+        </div>
+
+        <div id="status-bar" class="status-bar">
+          <span id="status-text">Set your monthly pocket money below to begin tracking your daily safe spend.</span>
+          <span id="status-meta" class="meta-count">0 entries this month</span>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Monthly setup <span class="card-jp">予算</span></h2>
+              <span class="meta-count" id="setup-month-tag"></span>
+            </div>
+            <form id="budget-form" novalidate>
+              <div class="field-row">
+                <div class="field">
+                  <label for="input-budget">Pocket money (INR)</label>
+                  <input type="number" id="input-budget" min="0" step="0.01" placeholder="0.00" inputmode="decimal">
+                </div>
+                <div class="field">
+                  <label for="input-goal">Savings target (INR)</label>
+                  <input type="number" id="input-goal" min="0" step="0.01" placeholder="0.00" inputmode="decimal">
+                </div>
+              </div>
+              <div class="btn-row">
+                <button type="submit" class="btn-primary">Save budget</button>
+                <button type="button" id="btn-copy-prev" class="btn-ghost btn-sm no-print">Copy previous month budget</button>
+              </div>
+              <div id="budget-error" class="error-msg" role="alert"></div>
+              <div id="budget-notice" class="notice-msg" role="status"></div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 id="expense-form-title">Record expense <span class="card-jp">記録</span></h2>
+              <button type="button" id="btn-cancel-edit" class="btn-ghost btn-sm hidden">Cancel edit</button>
+            </div>
+            <form id="expense-form" novalidate>
+              <div class="field-row">
+                <div class="field">
+                  <label for="exp-desc">Item or note</label>
+                  <input type="text" id="exp-desc" placeholder="Canteen meal, auto, printout" maxlength="80" required>
+                </div>
+                <div class="field">
+                  <label for="exp-amount">Amount (INR)</label>
+                  <input type="number" id="exp-amount" min="0.01" step="0.01" placeholder="0.00" inputmode="decimal" required>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="exp-pillar">Kakeibo pillar</label>
+                  <select id="exp-pillar">
+                    <option value="needs">Needs (Food, travel, laundry)</option>
+                    <option value="wants">Wants (Snacks, outings, extras)</option>
+                    <option value="culture">Culture (Books, courses, recharge)</option>
+                    <option value="unexpected">Unexpected (Medical, repairs)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="exp-date">Date</label>
+                  <input type="date" id="exp-date" required>
+                </div>
+              </div>
+              <button type="submit" id="btn-save-expense" class="btn-primary" style="width: 100%;">Add expense</button>
+              <div id="expense-error" class="error-msg" role="alert"></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Four Kakeibo pillars <span class="card-jp">四つの柱</span></h2>
+            <span class="meta-count">Click a pillar to filter the ledger</span>
+          </div>
+          <div class="pillar-grid" id="pillar-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Daily spending strip <span class="card-jp">日別</span></h2>
+            <span class="meta-count" id="heatmap-summary">0 no-spend days</span>
+          </div>
+          <div class="heatmap-strip" id="heatmap-strip"></div>
+          <div class="heatmap-legend">
+            <span><span class="legend-swatch" style="background: #ffffff;"></span>₹0</span>
+            <span><span class="legend-swatch" style="background: #dce8dd;"></span>Light</span>
+            <span><span class="legend-swatch" style="background: #a4c4a8;"></span>Moderate</span>
+            <span><span class="legend-swatch" style="background: #3d704f;"></span>Near daily limit</span>
+            <span><span class="legend-swatch" style="background: var(--vermilion);"></span>Over daily limit</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Monthly spend calendar <span class="card-jp">暦</span></h2>
+            <span class="meta-count" id="calendar-summary">Daily total spend per date</span>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <div class="cal-weekday">Mon</div>
+            <div class="cal-weekday">Tue</div>
+            <div class="cal-weekday">Wed</div>
+            <div class="cal-weekday">Thu</div>
+            <div class="cal-weekday">Fri</div>
+            <div class="cal-weekday">Sat</div>
+            <div class="cal-weekday">Sun</div>
+          </div>
+          <div class="cal-grid" id="calendar-grid"></div>
+          <div id="calendar-detail" class="cal-detail hidden">
+            <div class="cal-detail-info" id="calendar-detail-text"></div>
+            <div class="btn-row no-print">
+              <button type="button" id="btn-cal-add" class="btn-primary btn-sm">Add expense on this date</button>
+              <button type="button" id="btn-cal-clear" class="btn-ghost btn-sm">Show all dates</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Expense ledger <span class="card-jp">帳簿</span></h2>
+            <span class="meta-count" id="ledger-count">0 entries</span>
+          </div>
+          <div class="filter-bar no-print">
+            <input type="text" id="filter-search" placeholder="Search item or note">
+            <select id="filter-pillar">
+              <option value="all">All pillars</option>
+              <option value="needs">Needs</option>
+              <option value="wants">Wants</option>
+              <option value="culture">Culture</option>
+              <option value="unexpected">Unexpected</option>
+            </select>
+            <button type="button" id="btn-clear-filters" class="btn-ghost">Reset filters</button>
+          </div>
+          <div class="table-wrap">
+            <table id="ledger-table" class="hidden">
+              <thead>
+                <tr><th>Date</th><th>Item</th><th>Pillar</th><th class="num">Amount</th><th class="num no-print">Actions</th></tr>
+              </thead>
+              <tbody id="ledger-body"></tbody>
+            </table>
+          </div>
+          <p id="ledger-empty" class="empty-state">No expenses recorded for this month yet.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Monthly reflection <span class="card-jp">反省</span></h2>
+            <span class="meta-count">Saved locally per month</span>
+          </div>
+          <div class="field">
+            <label for="reflection-text">What drained your pocket money this month, and what will you change next month?</label>
+            <textarea id="reflection-text" placeholder="Write a short note for month-end review."></textarea>
+          </div>
+          <div class="btn-row no-print">
+            <button type="button" id="btn-save-reflection" class="btn-primary btn-sm">Save note</button>
+            <span id="reflection-status" class="meta-count"></span>
+          </div>
+        </div>
+
+        <div class="card no-print">
+          <div class="card-header">
+            <h2>Backup and data controls</h2>
+            <span class="meta-count">Browser localStorage only</span>
+          </div>
+          <div class="toolbar">
+            <div class="btn-row">
+              <button type="button" id="btn-export-json" class="btn-ghost btn-sm">Export JSON</button>
+              <button type="button" id="btn-export-csv" class="btn-ghost btn-sm">Export CSV</button>
+              <button type="button" id="btn-import-json" class="btn-ghost btn-sm">Import JSON</button>
+              <button type="button" id="btn-print" class="btn-ghost btn-sm">Print summary</button>
+              <input type="file" id="import-file-input" accept="application/json" class="hidden">
+            </div>
+            <div class="btn-row">
+              <button type="button" id="btn-clear-month" class="btn-danger btn-sm">Clear this month</button>
+              <button type="button" id="btn-clear-all" class="btn-danger btn-sm">Clear all data</button>
+            </div>
+          </div>
+          <div id="data-error" class="error-msg" role="alert"></div>
+          <div id="data-notice" class="notice-msg" role="status"></div>
+        </div>
+      </section>
+
+      <section id="view-privacy" class="hidden">
+        <div class="legal-doc">
+          <h1>Privacy Policy</h1>
+          <p class="updated">Effective date: December 23, 2026</p>
+          <h2>1. Local-only data storage</h2>
+          <p>Kakeibo Hostel operates entirely inside your web browser. All budgets, savings goals, expenses, and monthly reflection notes are stored locally on your device using browser <code>localStorage</code> under the key <code>kakeibo_hostel_green_v2</code>.</p>
+          <h2>2. No servers or tracking</h2>
+          <p>This website does not require accounts, does not send financial data to any server, does not use analytics trackers, and does not set third-party advertising cookies.</p>
+          <h2>3. Exports and imports</h2>
+          <p>JSON and CSV backups are created directly on your device. Imported JSON files are read locally in your browser without uploading anywhere.</p>
+          <h2>4. Removing your data</h2>
+          <p>Use "Clear this month" or "Clear all data" in the Backup and data controls panel to remove stored entries, or clear site storage in your browser settings.</p>
+          <p style="margin-top: 22px;"><a href="#/">Back to ledger</a></p>
+        </div>
+      </section>
+
+      <section id="view-terms" class="hidden">
+        <div class="legal-doc">
+          <h1>Terms and Conditions</h1>
+          <p class="updated">Effective date: December 23, 2026</p>
+          <h2>1. Purpose</h2>
+          <p>Kakeibo Hostel is a personal, client-side budgeting tool for tracking monthly pocket money and hostel expenses. It does not connect to banks, UPI apps, or payment services.</p>
+          <h2>2. Calculation method</h2>
+          <p>All currency values are calculated internally as integer paise to prevent floating-point rounding drift. Daily safe-to-spend estimates divide your remaining usable balance (after your optional savings target) by the remaining days in the selected month.</p>
+          <h2>3. Data responsibility</h2>
+          <p>Because data is saved in browser storage only, clearing browser history/storage or switching devices will lose records unless you export a JSON backup first.</p>
+          <h2>4. No warranty</h2>
+          <p>This tool is provided as is without warranty of any kind. Users remain responsible for verifying their own financial figures.</p>
+          <p style="margin-top: 22px;"><a href="#/">Back to ledger</a></p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container footer-inner">
+        <span>Kakeibo Hostel. Local browser storage only.</span>
+        <div class="footer-links">
+          <a href="#/">Ledger</a>
+          <a href="#/privacy">Privacy Policy</a>
+          <a href="#/terms">Terms and Conditions</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "kakeibo_hostel_green_v2";
+
+      const PILLARS = [
+        { key: "needs", label: "Needs", jp: "必要", desc: "Food, travel, laundry" },
+        { key: "wants", label: "Wants", jp: "欲しい", desc: "Snacks, outings, extras" },
+        { key: "culture", label: "Culture", jp: "教養", desc: "Books, study, recharge" },
+        { key: "unexpected", label: "Unexpected", jp: "意外", desc: "Medical, repairs, urgent" }
+      ];
+
+      const inrFormatter = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const inrCompactFormatter = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 0, maximumFractionDigits: 0 });
+      const monthFormatter = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric" });
+
+      function formatPaise(paise) {
+        const sign = paise < 0 ? "-" : "";
+        return sign + inrFormatter.format(Math.abs(paise) / 100);
+      }
+
+      function formatCalendarPaise(paise) {
+        if (paise === 0) return "₹0";
+        if (paise % 100 === 0) return inrCompactFormatter.format(paise / 100);
+        return inrFormatter.format(paise / 100);
+      }
+
+      function formatPlainRupees(paise) {
+        if (!paise) return "";
+        return (paise / 100).toFixed(2);
+      }
+
+      function getMonthKey(dateObj) {
+        const y = dateObj.getFullYear();
+        const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+        return y + "-" + m;
+      }
+
+      function parseMonthKey(key) {
+        const parts = key.split("-");
+        return { year: parseInt(parts[0], 10), monthIndex: parseInt(parts[1], 10) - 1 };
+      }
+
+      function shiftMonthKey(key, delta) {
+        const p = parseMonthKey(key);
+        const d = new Date(p.year, p.monthIndex + delta, 1);
+        return getMonthKey(d);
+      }
+
+      function getDaysInMonth(key) {
+        const p = parseMonthKey(key);
+        return new Date(p.year, p.monthIndex + 1, 0).getDate();
+      }
+
+      function todayISO() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + day;
+      }
+
+      function defaultDateForMonth(monthKey) {
+        const currentKey = getMonthKey(new Date());
+        if (monthKey === currentKey) return todayISO();
+        return monthKey + "-01";
+      }
+
+      function makeId() {
+        return "kb_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+      }
+
+      function parseAmountToPaise(raw, allowZero) {
+        const value = String(raw === undefined || raw === null ? "" : raw).trim();
+        if (value === "") return allowZero ? 0 : null;
+        if (!/^\d+(\.\d{1,2})?$/.test(value)) return null;
+        const parts = value.split(".");
+        const rupees = parseInt(parts[0], 10);
+        const paisePart = parts[1] ? parts[1].padEnd(2, "0") : "00";
+        const paise = parseInt(paisePart, 10);
+        const total = rupees * 100 + paise;
+        if (!Number.isSafeInteger(total)) return null;
+        if (allowZero ? total < 0 : total <= 0) return null;
+        return total;
+      }
+
+      function createEmptyState() {
+        return { version: 2, months: {} };
+      }
+
+      function ensureMonth(monthKey) {
+        if (!state.months[monthKey]) {
+          state.months[monthKey] = { budgetPaise: 0, goalPaise: 0, entries: [], reflection: "" };
+        }
+        return state.months[monthKey];
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createEmptyState();
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || typeof parsed.months !== "object" || parsed.months === null) {
+            return createEmptyState();
+          }
+          return parsed;
+        } catch (err) {
+          return createEmptyState();
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          saveWarned = false;
+          return true;
+        } catch (err) {
+          if (!saveWarned) {
+            saveWarned = true;
+            window.alert("Could not save. Browser storage may be full or blocked. Export a JSON backup now.");
+          }
+          return false;
+        }
+      }
+
+      let saveWarned = false;
+      let state = loadState();
+      let activeMonthKey = getMonthKey(new Date());
+      let editingEntryId = null;
+      let activePillarFilter = "all";
+      let activeDateFilter = null;
+      let searchQuery = "";
+
+      const viewApp = document.getElementById("view-app");
+      const viewPrivacy = document.getElementById("view-privacy");
+      const viewTerms = document.getElementById("view-terms");
+      const navLinks = document.querySelectorAll(".nav-link");
+      const currentMonthLabel = document.getElementById("current-month-label");
+      const setupMonthTag = document.getElementById("setup-month-tag");
+      const btnPrevMonth = document.getElementById("btn-prev-month");
+      const btnNextMonth = document.getElementById("btn-next-month");
+      const statBudget = document.getElementById("stat-budget");
+      const statGoalNote = document.getElementById("stat-goal-note");
+      const statSpent = document.getElementById("stat-spent");
+      const budgetProgressFill = document.getElementById("budget-progress-fill");
+      const statRemaining = document.getElementById("stat-remaining");
+      const statAfterGoal = document.getElementById("stat-after-goal");
+      const statDailyLimit = document.getElementById("stat-daily-limit");
+      const statDaysLeft = document.getElementById("stat-days-left");
+      const statusBar = document.getElementById("status-bar");
+      const statusText = document.getElementById("status-text");
+      const statusMeta = document.getElementById("status-meta");
+      const budgetForm = document.getElementById("budget-form");
+      const inputBudget = document.getElementById("input-budget");
+      const inputGoal = document.getElementById("input-goal");
+      const btnCopyPrev = document.getElementById("btn-copy-prev");
+      const budgetError = document.getElementById("budget-error");
+      const budgetNotice = document.getElementById("budget-notice");
+      const expenseForm = document.getElementById("expense-form");
+      const expenseFormTitle = document.getElementById("expense-form-title");
+      const btnCancelEdit = document.getElementById("btn-cancel-edit");
+      const expDesc = document.getElementById("exp-desc");
+      const expAmount = document.getElementById("exp-amount");
+      const expPillar = document.getElementById("exp-pillar");
+      const expDate = document.getElementById("exp-date");
+      const btnSaveExpense = document.getElementById("btn-save-expense");
+      const expenseError = document.getElementById("expense-error");
+      const pillarGrid = document.getElementById("pillar-grid");
+      const heatmapStrip = document.getElementById("heatmap-strip");
+      const heatmapSummary = document.getElementById("heatmap-summary");
+      const calendarGrid = document.getElementById("calendar-grid");
+      const calendarSummary = document.getElementById("calendar-summary");
+      const calendarDetail = document.getElementById("calendar-detail");
+      const calendarDetailText = document.getElementById("calendar-detail-text");
+      const btnCalAdd = document.getElementById("btn-cal-add");
+      const btnCalClear = document.getElementById("btn-cal-clear");
+      const filterSearch = document.getElementById("filter-search");
+      const filterPillar = document.getElementById("filter-pillar");
+      const btnClearFilters = document.getElementById("btn-clear-filters");
+      const ledgerTable = document.getElementById("ledger-table");
+      const ledgerBody = document.getElementById("ledger-body");
+      const ledgerEmpty = document.getElementById("ledger-empty");
+      const ledgerCount = document.getElementById("ledger-count");
+      const reflectionText = document.getElementById("reflection-text");
+      const btnSaveReflection = document.getElementById("btn-save-reflection");
+      const reflectionStatus = document.getElementById("reflection-status");
+      const btnExportJson = document.getElementById("btn-export-json");
+      const btnExportCsv = document.getElementById("btn-export-csv");
+      const btnImportJson = document.getElementById("btn-import-json");
+      const importFileInput = document.getElementById("import-file-input");
+      const btnPrint = document.getElementById("btn-print");
+      const btnClearMonth = document.getElementById("btn-clear-month");
+      const btnClearAll = document.getElementById("btn-clear-all");
+      const dataError = document.getElementById("data-error");
+      const dataNotice = document.getElementById("data-notice");
+
+      function showMessage(el, msg) {
+        if (!msg) {
+          el.textContent = "";
+          el.classList.remove("visible");
+          return;
+        }
+        el.textContent = msg;
+        el.classList.add("visible");
+      }
+
+      function clearTransientMessages() {
+        showMessage(budgetError, "");
+        showMessage(budgetNotice, "");
+        showMessage(expenseError, "");
+        showMessage(dataError, "");
+        showMessage(dataNotice, "");
+        reflectionStatus.textContent = "";
+      }
+
+      function resetExpenseForm() {
+        editingEntryId = null;
+        expenseFormTitle.innerHTML = 'Record expense <span class="card-jp">記録</span>';
+        btnSaveExpense.textContent = "Add expense";
+        btnCancelEdit.classList.add("hidden");
+        expDesc.value = "";
+        expAmount.value = "";
+        expPillar.value = "needs";
+        expDate.value = activeDateFilter || defaultDateForMonth(activeMonthKey);
+        showMessage(expenseError, "");
+      }
+
+      function getRemainingDaysInfo(monthKey) {
+        const now = new Date();
+        const currentKey = getMonthKey(now);
+        const totalDays = getDaysInMonth(monthKey);
+        if (monthKey === currentKey) {
+          const dayOfMonth = now.getDate();
+          const remainingIncludingToday = Math.max(1, totalDays - dayOfMonth + 1);
+          return { daysElapsed: dayOfMonth, daysRemaining: remainingIncludingToday, totalDays: totalDays, status: "current" };
+        }
+        if (monthKey > currentKey) {
+          return { daysElapsed: 0, daysRemaining: totalDays, totalDays: totalDays, status: "future" };
+        }
+        return { daysElapsed: totalDays, daysRemaining: 0, totalDays: totalDays, status: "past" };
+      }
+
+      function renderSummary(monthData) {
+        const budget = monthData.budgetPaise || 0;
+        const goal = monthData.goalPaise || 0;
+        const entries = monthData.entries || [];
+        const totalSpent = entries.reduce(function (sum, e) { return sum + e.amountPaise; }, 0);
+        const remaining = budget - totalSpent;
+        const usableRemaining = budget - goal - totalSpent;
+        const daysInfo = getRemainingDaysInfo(activeMonthKey);
+
+        statBudget.textContent = formatPaise(budget);
+        statGoalNote.textContent = "Savings target: " + formatPaise(goal);
+        statSpent.textContent = formatPaise(totalSpent);
+        statRemaining.textContent = formatPaise(remaining);
+        statRemaining.className = "stat-value";
+        if (budget > 0 && remaining < 0) {
+          statRemaining.classList.add("text-bad");
+        } else if (budget > 0 && usableRemaining < 0) {
+          statRemaining.classList.add("text-warn");
+        } else if (budget > 0) {
+          statRemaining.classList.add("text-good");
+        }
+        statAfterGoal.textContent = "After target: " + formatPaise(usableRemaining);
+
+        let pct = 0;
+        if (budget > 0) pct = Math.min(100, Math.round((totalSpent / budget) * 100));
+        budgetProgressFill.style.width = pct + "%";
+        budgetProgressFill.className = "progress-fill";
+        if (budget > 0 && totalSpent > budget) {
+          budgetProgressFill.classList.add("bad");
+        } else if (budget > 0 && totalSpent > budget - goal) {
+          budgetProgressFill.classList.add("warn");
+        }
+
+        let dailyLimitPaise = 0;
+        if (daysInfo.daysRemaining > 0 && usableRemaining > 0) {
+          dailyLimitPaise = Math.floor(usableRemaining / daysInfo.daysRemaining);
+        }
+        statDailyLimit.textContent = formatPaise(dailyLimitPaise);
+        if (daysInfo.status === "past") {
+          statDaysLeft.textContent = "Month ended";
+        } else if (daysInfo.status === "future") {
+          statDaysLeft.textContent = daysInfo.totalDays + " days in month";
+        } else {
+          statDaysLeft.textContent = daysInfo.daysRemaining === 1 ? "1 day left (today)" : daysInfo.daysRemaining + " days left (incl. today)";
+        }
+
+        statusBar.className = "status-bar";
+        statusMeta.textContent = entries.length === 1 ? "1 entry this month" : entries.length + " entries this month";
+
+        if (budget === 0) {
+          statusText.textContent = "Set your monthly pocket money below to calculate your daily safe-to-spend limit.";
+        } else if (remaining < 0) {
+          statusBar.classList.add("danger");
+          statusText.textContent = "Over budget by " + formatPaise(-remaining) + ". Review your Wants and Unexpected entries.";
+        } else if (usableRemaining < 0) {
+          statusBar.classList.add("warn");
+          statusText.textContent = "You have dipped into your savings target by " + formatPaise(-usableRemaining) + ". Remaining pocket money: " + formatPaise(remaining) + ".";
+        } else if (daysInfo.status === "current" && daysInfo.daysElapsed > 0 && totalSpent > 0) {
+          const avgPerDay = totalSpent / daysInfo.daysElapsed;
+          const projectedTotal = avgPerDay * daysInfo.totalDays;
+          const usableBudget = Math.max(0, budget - goal);
+          if (usableBudget > 0 && projectedTotal > usableBudget) {
+            const daysUntilZero = Math.floor(usableBudget / avgPerDay);
+            statusBar.classList.add("warn");
+            statusText.textContent = "At your current pace (" + formatPaise(Math.round(avgPerDay)) + "/day), your spendable budget runs out around day " + Math.max(1, daysUntilZero) + ". Keep spending under " + formatPaise(dailyLimitPaise) + "/day.";
+          } else {
+            statusText.textContent = "On track. Average spend is " + formatPaise(Math.round(avgPerDay)) + "/day. Safe limit for remaining days is " + formatPaise(dailyLimitPaise) + "/day.";
+          }
+        } else {
+          statusText.textContent = "Ready. Spendable balance after savings target is " + formatPaise(usableRemaining) + ".";
+        }
+      }
+
+      function renderPillars(monthData) {
+        const entries = monthData.entries || [];
+        const totalSpent = entries.reduce(function (sum, e) { return sum + e.amountPaise; }, 0);
+        const sums = { needs: 0, wants: 0, culture: 0, unexpected: 0 };
+        entries.forEach(function (e) {
+          if (Object.prototype.hasOwnProperty.call(sums, e.pillar)) sums[e.pillar] += e.amountPaise;
+        });
+
+        pillarGrid.innerHTML = "";
+        PILLARS.forEach(function (p) {
+          const amount = sums[p.key] || 0;
+          const pct = totalSpent > 0 ? Math.round((amount / totalSpent) * 100) : 0;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pillar-card" + (activePillarFilter === p.key ? " active" : "");
+
+          const top = document.createElement("div");
+          top.className = "pillar-top";
+          const nameSpan = document.createElement("span");
+          nameSpan.className = "pillar-name";
+          nameSpan.textContent = p.label;
+          const jpSpan = document.createElement("span");
+          jpSpan.className = "pillar-jp";
+          jpSpan.textContent = p.jp;
+          top.appendChild(nameSpan);
+          top.appendChild(jpSpan);
+
+          const amtDiv = document.createElement("div");
+          amtDiv.className = "pillar-amount";
+          amtDiv.textContent = formatPaise(amount);
+
+          const pctDiv = document.createElement("div");
+          pctDiv.className = "pillar-pct";
+          pctDiv.textContent = pct + "% of monthly spend";
+
+          btn.appendChild(top);
+          btn.appendChild(amtDiv);
+          btn.appendChild(pctDiv);
+          btn.addEventListener("click", function () {
+            activePillarFilter = activePillarFilter === p.key ? "all" : p.key;
+            filterPillar.value = activePillarFilter;
+            renderAll();
+          });
+          pillarGrid.appendChild(btn);
+        });
+      }
+
+      function renderHeatmap(monthData) {
+        const totalDays = getDaysInMonth(activeMonthKey);
+        const dailyTotals = new Array(totalDays + 1).fill(0);
+        const entries = monthData.entries || [];
+        entries.forEach(function (e) {
+          if (e.date && e.date.startsWith(activeMonthKey + "-")) {
+            const d = parseInt(e.date.slice(8, 10), 10);
+            if (d >= 1 && d <= totalDays) dailyTotals[d] += e.amountPaise;
+          }
+        });
+
+        const usableBudget = Math.max(0, (monthData.budgetPaise || 0) - (monthData.goalPaise || 0));
+        const dailyTarget = usableBudget > 0 ? usableBudget / totalDays : 0;
+        const now = new Date();
+        const isCurrentMonth = activeMonthKey === getMonthKey(now);
+        const todayNum = now.getDate();
+
+        let noSpendDays = 0;
+        const limitDay = isCurrentMonth ? todayNum : activeMonthKey > getMonthKey(now) ? 0 : totalDays;
+        for (let d = 1; d <= limitDay; d++) {
+          if (dailyTotals[d] === 0) noSpendDays++;
+        }
+        heatmapSummary.textContent = noSpendDays === 1 ? "1 no-spend day" : noSpendDays + " no-spend days";
+
+        heatmapStrip.innerHTML = "";
+        for (let d = 1; d <= totalDays; d++) {
+          const spent = dailyTotals[d];
+          const cell = document.createElement("div");
+          cell.className = "day-cell";
+          if (isCurrentMonth && d === todayNum) cell.classList.add("today");
+          if (spent > 0) {
+            if (dailyTarget > 0) {
+              const ratio = spent / dailyTarget;
+              if (ratio > 1) cell.classList.add("lvl-4");
+              else if (ratio >= 0.75) cell.classList.add("lvl-3");
+              else if (ratio >= 0.35) cell.classList.add("lvl-2");
+              else cell.classList.add("lvl-1");
+            } else {
+              cell.classList.add("lvl-2");
+            }
+          }
+          cell.textContent = String(d);
+          cell.title = activeMonthKey + "-" + String(d).padStart(2, "0") + ": " + formatPaise(spent);
+          heatmapStrip.appendChild(cell);
+        }
+      }
+
+      function renderCalendar(monthData) {
+        const p = parseMonthKey(activeMonthKey);
+        const totalDays = getDaysInMonth(activeMonthKey);
+        const firstDayJs = new Date(p.year, p.monthIndex, 1).getDay();
+        const offsetMon = (firstDayJs + 6) % 7;
+
+        const dailyTotals = new Array(totalDays + 1).fill(0);
+        const dailyCounts = new Array(totalDays + 1).fill(0);
+        let activeSpendDays = 0;
+
+        (monthData.entries || []).forEach(function (e) {
+          if (e.date && e.date.startsWith(activeMonthKey + "-")) {
+            const d = parseInt(e.date.slice(8, 10), 10);
+            if (d >= 1 && d <= totalDays) {
+              dailyTotals[d] += e.amountPaise;
+              dailyCounts[d] += 1;
+            }
+          }
+        });
+
+        for (let d = 1; d <= totalDays; d++) {
+          if (dailyTotals[d] > 0) activeSpendDays++;
+        }
+        calendarSummary.textContent = activeSpendDays === 1 ? "1 day with spend" : activeSpendDays + " days with spend";
+
+        const usableBudget = Math.max(0, (monthData.budgetPaise || 0) - (monthData.goalPaise || 0));
+        const dailyTarget = usableBudget > 0 ? usableBudget / totalDays : 0;
+        const now = new Date();
+        const isCurrentMonth = activeMonthKey === getMonthKey(now);
+        const todayNum = now.getDate();
+
+        calendarGrid.innerHTML = "";
+
+        for (let i = 0; i < offsetMon; i++) {
+          const blank = document.createElement("div");
+          blank.className = "cal-cell empty";
+          blank.setAttribute("aria-hidden", "true");
+          calendarGrid.appendChild(blank);
+        }
+
+        for (let d = 1; d <= totalDays; d++) {
+          const dateISO = activeMonthKey + "-" + String(d).padStart(2, "0");
+          const spent = dailyTotals[d];
+          const count = dailyCounts[d];
+
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "cal-cell";
+          if (isCurrentMonth && d === todayNum) cell.classList.add("today");
+          if (activeDateFilter === dateISO) cell.classList.add("selected");
+
+          if (spent > 0) {
+            if (dailyTarget > 0) {
+              const ratio = spent / dailyTarget;
+              if (ratio > 1) cell.classList.add("lvl-4");
+              else if (ratio >= 0.75) cell.classList.add("lvl-3");
+              else if (ratio >= 0.35) cell.classList.add("lvl-2");
+              else cell.classList.add("lvl-1");
+            } else {
+              cell.classList.add("lvl-2");
+            }
+          }
+
+          const top = document.createElement("div");
+          top.className = "cal-top";
+          const dateSpan = document.createElement("span");
+          dateSpan.className = "cal-date";
+          dateSpan.textContent = String(d);
+          top.appendChild(dateSpan);
+
+          if (count > 0) {
+            const countSpan = document.createElement("span");
+            countSpan.className = "cal-count";
+            countSpan.textContent = count === 1 ? "1 item" : count + " items";
+            top.appendChild(countSpan);
+          }
+
+          const spendDiv = document.createElement("div");
+          spendDiv.className = "cal-spend" + (spent === 0 ? " zero" : "");
+          spendDiv.textContent = formatCalendarPaise(spent);
+
+          cell.appendChild(top);
+          cell.appendChild(spendDiv);
+          cell.setAttribute("aria-label", dateISO + ": total spent " + formatPaise(spent));
+          cell.addEventListener("click", function () {
+            activeDateFilter = activeDateFilter === dateISO ? null : dateISO;
+            if (activeDateFilter && !editingEntryId) {
+              expDate.value = activeDateFilter;
+            }
+            renderAll();
+          });
+
+          calendarGrid.appendChild(cell);
+        }
+
+        if (activeDateFilter && activeDateFilter.startsWith(activeMonthKey + "-")) {
+          const dayNum = parseInt(activeDateFilter.slice(8, 10), 10);
+          const spent = dailyTotals[dayNum] || 0;
+          const count = dailyCounts[dayNum] || 0;
+          calendarDetail.classList.remove("hidden");
+          calendarDetailText.innerHTML = "";
+          const labelStrong = document.createElement("strong");
+          labelStrong.textContent = activeDateFilter;
+          calendarDetailText.appendChild(labelStrong);
+          calendarDetailText.appendChild(document.createTextNode(" — Total spent: "));
+          const amtStrong = document.createElement("strong");
+          amtStrong.textContent = formatPaise(spent);
+          calendarDetailText.appendChild(amtStrong);
+          calendarDetailText.appendChild(document.createTextNode(" (" + (count === 1 ? "1 entry" : count + " entries") + "). Ledger below is filtered to this date."));
+        } else {
+          calendarDetail.classList.add("hidden");
+        }
+      }
+
+      function renderLedger(monthData) {
+        const entries = (monthData.entries || []).slice().sort(function (a, b) {
+          if (a.date !== b.date) return b.date.localeCompare(a.date);
+          return b.id.localeCompare(a.id);
+        });
+        const q = searchQuery.trim().toLowerCase();
+        const filtered = entries.filter(function (e) {
+          if (activeDateFilter && e.date !== activeDateFilter) return false;
+          if (activePillarFilter !== "all" && e.pillar !== activePillarFilter) return false;
+          if (q && !e.description.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        ledgerCount.textContent = filtered.length === 1 ? "1 entry" : filtered.length + " entries";
+        ledgerBody.innerHTML = "";
+        ledgerTable.classList.toggle("hidden", filtered.length === 0);
+        ledgerEmpty.classList.toggle("hidden", filtered.length > 0);
+        if (filtered.length === 0 && entries.length > 0) {
+          ledgerEmpty.textContent = activeDateFilter ? "No expenses recorded on " + activeDateFilter + "." : "No entries match your current filter.";
+        } else {
+          ledgerEmpty.textContent = "No expenses recorded for this month yet.";
+        }
+
+        filtered.forEach(function (entry) {
+          const tr = document.createElement("tr");
+          const tdDate = document.createElement("td");
+          tdDate.style.whiteSpace = "nowrap";
+          tdDate.textContent = entry.date;
+          const tdDesc = document.createElement("td");
+          tdDesc.textContent = entry.description;
+          const tdPillar = document.createElement("td");
+          const tag = document.createElement("span");
+          tag.className = "pillar-tag";
+          if (entry.pillar === "wants") tag.classList.add("wants");
+          if (entry.pillar === "unexpected") tag.classList.add("unexpected");
+          const pInfo = PILLARS.find(function (p) { return p.key === entry.pillar; });
+          tag.textContent = pInfo ? pInfo.label : entry.pillar;
+          tdPillar.appendChild(tag);
+          const tdAmt = document.createElement("td");
+          tdAmt.className = "num";
+          tdAmt.textContent = formatPaise(entry.amountPaise);
+          const tdActions = document.createElement("td");
+          tdActions.className = "num no-print";
+          tdActions.style.whiteSpace = "nowrap";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "btn-sm btn-ghost";
+          editBtn.textContent = "Edit";
+          editBtn.style.marginRight = "4px";
+          editBtn.addEventListener("click", function () {
+            editingEntryId = entry.id;
+            expenseFormTitle.innerHTML = 'Edit expense <span class="card-jp">編集</span>';
+            btnSaveExpense.textContent = "Update expense";
+            btnCancelEdit.classList.remove("hidden");
+            expDesc.value = entry.description;
+            expAmount.value = formatPlainRupees(entry.amountPaise);
+            expPillar.value = entry.pillar;
+            expDate.value = entry.date;
+            expDesc.focus();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn-sm btn-danger";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", function () {
+            if (!window.confirm("Delete this expense: " + entry.description + "?")) return;
+            const month = ensureMonth(activeMonthKey);
+            month.entries = month.entries.filter(function (e) { return e.id !== entry.id; });
+            if (editingEntryId === entry.id) resetExpenseForm();
+            saveState();
+            renderAll();
+          });
+
+          tdActions.appendChild(editBtn);
+          tdActions.appendChild(delBtn);
+          tr.appendChild(tdDate);
+          tr.appendChild(tdDesc);
+          tr.appendChild(tdPillar);
+          tr.appendChild(tdAmt);
+          tr.appendChild(tdActions);
+          ledgerBody.appendChild(tr);
+        });
+      }
+
+      function renderAll() {
+        const p = parseMonthKey(activeMonthKey);
+        const label = monthFormatter.format(new Date(p.year, p.monthIndex, 1));
+        currentMonthLabel.textContent = label;
+        setupMonthTag.textContent = label;
+        const monthData = ensureMonth(activeMonthKey);
+        inputBudget.value = monthData.budgetPaise > 0 ? formatPlainRupees(monthData.budgetPaise) : "";
+        inputGoal.value = monthData.goalPaise > 0 ? formatPlainRupees(monthData.goalPaise) : "";
+        reflectionText.value = monthData.reflection || "";
+        if (!editingEntryId && !expDate.value.startsWith(activeMonthKey + "-")) {
+          expDate.value = defaultDateForMonth(activeMonthKey);
+        }
+        renderSummary(monthData);
+        renderPillars(monthData);
+        renderHeatmap(monthData);
+        renderCalendar(monthData);
+        renderLedger(monthData);
+      }
+
+      btnPrevMonth.addEventListener("click", function () {
+        activeMonthKey = shiftMonthKey(activeMonthKey, -1);
+        activeDateFilter = null;
+        resetExpenseForm();
+        clearTransientMessages();
+        renderAll();
+      });
+
+      btnNextMonth.addEventListener("click", function () {
+        activeMonthKey = shiftMonthKey(activeMonthKey, 1);
+        activeDateFilter = null;
+        resetExpenseForm();
+        clearTransientMessages();
+        renderAll();
+      });
+
+      btnCalAdd.addEventListener("click", function () {
+        if (activeDateFilter) {
+          expDate.value = activeDateFilter;
+        }
+        expDesc.scrollIntoView({ behavior: "smooth", block: "center" });
+        expDesc.focus();
+      });
+
+      btnCalClear.addEventListener("click", function () {
+        activeDateFilter = null;
+        renderAll();
+      });
+
+      budgetForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        showMessage(budgetError, "");
+        showMessage(budgetNotice, "");
+        const budgetPaise = parseAmountToPaise(inputBudget.value, true);
+        const goalPaise = parseAmountToPaise(inputGoal.value, true);
+        if (budgetPaise === null) {
+          showMessage(budgetError, "Enter a valid pocket money amount (up to two decimals).");
+          return;
+        }
+        if (goalPaise === null) {
+          showMessage(budgetError, "Enter a valid savings target amount (up to two decimals).");
+          return;
+        }
+        if (goalPaise > budgetPaise && budgetPaise > 0) {
+          showMessage(budgetError, "Savings target cannot exceed monthly pocket money.");
+          return;
+        }
+        const monthData = ensureMonth(activeMonthKey);
+        monthData.budgetPaise = budgetPaise;
+        monthData.goalPaise = goalPaise;
+        saveState();
+        renderAll();
+        showMessage(budgetNotice, "Budget saved for " + currentMonthLabel.textContent + ".");
+      });
+
+      btnCopyPrev.addEventListener("click", function () {
+        showMessage(budgetError, "");
+        showMessage(budgetNotice, "");
+        const prevKey = shiftMonthKey(activeMonthKey, -1);
+        const prev = state.months[prevKey];
+        if (!prev || (prev.budgetPaise === 0 && prev.goalPaise === 0)) {
+          showMessage(budgetError, "No budget found in the previous month to copy.");
+          return;
+        }
+        const monthData = ensureMonth(activeMonthKey);
+        monthData.budgetPaise = prev.budgetPaise || 0;
+        monthData.goalPaise = prev.goalPaise || 0;
+        saveState();
+        renderAll();
+        showMessage(budgetNotice, "Copied budget from " + prevKey + ".");
+      });
+
+      expenseForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        showMessage(expenseError, "");
+        const desc = expDesc.value.trim();
+        if (!desc) {
+          showMessage(expenseError, "Enter an item or note.");
+          return;
+        }
+        const amountPaise = parseAmountToPaise(expAmount.value, false);
+        if (amountPaise === null) {
+          showMessage(expenseError, "Enter a valid positive amount with up to two decimals.");
+          return;
+        }
+        const dateVal = expDate.value || defaultDateForMonth(activeMonthKey);
+        const targetMonthKey = dateVal.slice(0, 7);
+        const pillarVal = expPillar.value;
+
+        if (editingEntryId) {
+          const oldMonth = ensureMonth(activeMonthKey);
+          oldMonth.entries = oldMonth.entries.filter(function (item) { return item.id !== editingEntryId; });
+          const targetMonth = ensureMonth(targetMonthKey);
+          targetMonth.entries.push({ id: editingEntryId, description: desc, amountPaise: amountPaise, pillar: pillarVal, date: dateVal });
+        } else {
+          const targetMonth = ensureMonth(targetMonthKey);
+          targetMonth.entries.push({ id: makeId(), description: desc, amountPaise: amountPaise, pillar: pillarVal, date: dateVal });
+        }
+
+        if (activeMonthKey !== targetMonthKey) {
+          activeDateFilter = null;
+        }
+        activeMonthKey = targetMonthKey;
+        // Clear any filter that would hide the entry just saved
+        if (activeDateFilter && activeDateFilter !== dateVal) activeDateFilter = null;
+        if (activePillarFilter !== "all" && activePillarFilter !== pillarVal) {
+          activePillarFilter = "all";
+          filterPillar.value = "all";
+        }
+        if (searchQuery && !desc.toLowerCase().includes(searchQuery.trim().toLowerCase())) {
+          searchQuery = "";
+          filterSearch.value = "";
+        }
+        saveState();
+        resetExpenseForm();
+        renderAll();
+        expDesc.focus();
+      });
+
+      btnCancelEdit.addEventListener("click", function () {
+        resetExpenseForm();
+      });
+
+      filterSearch.addEventListener("input", function () {
+        searchQuery = filterSearch.value;
+        renderLedger(ensureMonth(activeMonthKey));
+      });
+
+      filterPillar.addEventListener("change", function () {
+        activePillarFilter = filterPillar.value;
+        renderAll();
+      });
+
+      btnClearFilters.addEventListener("click", function () {
+        activePillarFilter = "all";
+        activeDateFilter = null;
+        searchQuery = "";
+        filterSearch.value = "";
+        filterPillar.value = "all";
+        renderAll();
+      });
+
+      btnSaveReflection.addEventListener("click", function () {
+        const monthData = ensureMonth(activeMonthKey);
+        monthData.reflection = reflectionText.value.trim();
+        const saved = saveState();
+        reflectionStatus.textContent = saved ? "Saved." : "Not saved.";
+        setTimeout(function () { reflectionStatus.textContent = ""; }, 2500);
+      });
+
+      reflectionText.addEventListener("input", function () {
+        ensureMonth(activeMonthKey).reflection = reflectionText.value;
+        saveState();
+      });
+
+      function downloadFile(filename, content, mimeType) {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      btnExportJson.addEventListener("click", function () {
+        showMessage(dataError, "");
+        downloadFile("kakeibo-hostel-backup-" + todayISO() + ".json", JSON.stringify(state, null, 2), "application/json");
+        showMessage(dataNotice, "JSON backup downloaded.");
+      });
+
+      btnExportCsv.addEventListener("click", function () {
+        showMessage(dataError, "");
+        const monthData = ensureMonth(activeMonthKey);
+        const rows = [["Date", "Description", "Pillar", "Amount (INR)"]];
+        (monthData.entries || []).forEach(function (e) {
+          let desc = String(e.description);
+          if (/^[=+\-@]/.test(desc)) desc = "'" + desc;
+          const safeDesc = '"' + desc.replace(/"/g, '""') + '"';
+          rows.push([e.date, safeDesc, e.pillar, (e.amountPaise / 100).toFixed(2)]);
+        });
+        const csv = rows.map(function (r) { return r.join(","); }).join("\n");
+        downloadFile("kakeibo-" + activeMonthKey + ".csv", csv, "text/csv;charset=utf-8");
+        showMessage(dataNotice, "CSV downloaded for " + activeMonthKey + ".");
+      });
+
+      btnImportJson.addEventListener("click", function () {
+        showMessage(dataError, "");
+        showMessage(dataNotice, "");
+        importFileInput.value = "";
+        importFileInput.click();
+      });
+
+      importFileInput.addEventListener("change", function () {
+        const file = importFileInput.files && importFileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || typeof parsed !== "object" || typeof parsed.months !== "object" || parsed.months === null) {
+              throw new Error("Invalid file structure.");
+            }
+            const valid = Object.values(parsed.months).every(function (m) {
+              return m && Array.isArray(m.entries) && m.entries.every(function (e) {
+                return e && typeof e.id === "string" && typeof e.date === "string" &&
+                  typeof e.description === "string" && Number.isSafeInteger(e.amountPaise);
+              });
+            });
+            if (!valid) throw new Error("Invalid entries.");
+            if (!window.confirm("Replace all current data with this backup?")) return;
+            state = parsed;
+            saveState();
+            activeDateFilter = null;
+            resetExpenseForm();
+            renderAll();
+            showMessage(dataNotice, "Backup imported successfully.");
+          } catch (err) {
+            showMessage(dataError, "Could not import file. Ensure it is a valid Kakeibo JSON backup.");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      btnPrint.addEventListener("click", function () {
+        window.print();
+      });
+
+      btnClearMonth.addEventListener("click", function () {
+        const ok = window.confirm("Clear budget, entries, and notes for " + currentMonthLabel.textContent + "?");
+        if (!ok) return;
+        delete state.months[activeMonthKey];
+        saveState();
+        activeDateFilter = null;
+        resetExpenseForm();
+        clearTransientMessages();
+        renderAll();
+        showMessage(dataNotice, "Cleared " + currentMonthLabel.textContent + ".");
+      });
+
+      btnClearAll.addEventListener("click", function () {
+        const ok = window.confirm("Clear ALL months and data stored in this browser? This cannot be undone.");
+        if (!ok) return;
+        state = createEmptyState();
+        saveState();
+        activeDateFilter = null;
+        resetExpenseForm();
+        clearTransientMessages();
+        renderAll();
+        showMessage(dataNotice, "All local data cleared.");
+      });
+
+      function handleRoute() {
+        const hash = window.location.hash || "#/";
+        viewApp.classList.add("hidden");
+        viewPrivacy.classList.add("hidden");
+        viewTerms.classList.add("hidden");
+        let active = "app";
+        if (hash === "#/privacy") {
+          viewPrivacy.classList.remove("hidden");
+          active = "privacy";
+          document.title = "Privacy Policy | Kakeibo Hostel";
+        } else if (hash === "#/terms") {
+          viewTerms.classList.remove("hidden");
+          active = "terms";
+          document.title = "Terms and Conditions | Kakeibo Hostel";
+        } else {
+          viewApp.classList.remove("hidden");
+          document.title = "Kakeibo Hostel";
+        }
+        navLinks.forEach(function (link) {
+          link.classList.toggle("active", link.dataset.nav === active);
+        });
+      }
+
+      window.addEventListener("hashchange", handleRoute);
+
+      renderAll();
+      handleRoute();
+    })();
+  </script>
+</body>
+</html>
